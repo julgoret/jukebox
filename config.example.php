@@ -30,5 +30,11 @@ return [
     // domaine du site. Utilise la fonction mail() de PHP. Vide : envoi désactivé.
     // 'MAIL_FROM' => 'jukebox@example.com',
 
+    'ANDROID_PROTO_ENABLED' => '0',
+    'ANDROID_PROTO_TOKEN' => '',
+    'ANDROID_PROTO_TITLE' => 'Prototype Jukebox',
+    'ANDROID_PROTO_STREAM_URL' => '',
+    'ANDROID_PROTO_ARTWORK_URL' => '',
+
     'YOUTUBE_API_KEY' => '',
 ];

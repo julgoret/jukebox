@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jukebox Prototype</string>
+    <string name="widget_label">Jukebox — contrôle audio</string>
+    <string name="prototype_title">Lecture audio autorisée</string>
+    <string name="server_hint">URL du serveur PHP (sans le fichier PHP)</string>
+    <string name="token_hint">Jeton du prototype</string>
+    <string name="load">Charger</string>
+    <string name="play">Lecture</string>
+    <string name="pause">Pause</string>
+    <string name="stop">Stop</string>
+    <string name="ready">Prêt</string>
+    <string name="loading">Chargement…</string>
+    <string name="stopped">Arrêté</string>
+    <string name="service_unavailable">Service audio indisponible</string>
+    <string name="load_error">Chargement impossible</string>
+</resources>

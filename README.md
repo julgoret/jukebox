@@ -29,3 +29,4 @@ Avec [just](https://just.systems), les mêmes commandes existent : `just run`, `
 | [Configuration](docs/configuration.md) | Réglages, secrets, identifiants à révoquer |
 | [Migrations](docs/migrations.md) | Ce qui les démarre, les lancer, en écrire une |
 | [Administration](docs/administration.md) | Administrateur initial, console web, `bin/admin` |
+| [Prototype Android](docs/android.md) | Lecture Media3 d’un flux autorisé, arrière-plan, écran verrouillé et widget |
