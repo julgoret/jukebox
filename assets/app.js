@@ -912,6 +912,66 @@
     updatePositions();
   }
 
+  /** Cases « à télécharger » : une par titre, et une pour toute la playlist, aussi sur l’accueil. */
+  function initDownloads() {
+    const csrf = document.querySelector('input[name="csrf"]');
+    document.querySelectorAll('[data-download]').forEach(function (all) {
+      const boxes = config ? Array.from(document.querySelectorAll('[data-download-track]')) : [];
+      const text = all.closest('.download-box').querySelector('span');
+      // Dernier état connu du site, remis en place après un échec.
+      let state = {
+        wanted: boxes.filter(function (box) { return box.checked; }).map(function (box) { return Number(box.dataset.downloadTrack); }),
+        missing: Number(all.dataset.missing)
+      };
+      let waiting = 0;
+      let queue = Promise.resolve();
+
+      function show(count, error) {
+        all.checked = state.missing > 0 && count === state.missing;
+        all.indeterminate = count > 0 && count < state.missing;
+        all.disabled = state.missing === 0;
+        text.textContent = error || 'À télécharger : ' + count + ' sur ' + state.missing;
+      }
+
+      async function save(track, wanted) {
+        const response = await fetch('tr_offline.php', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ? csrf.value : '' },
+          body: JSON.stringify({ action: 'queue', session: all.dataset.download, track: track, wanted: wanted })
+        });
+        const data = await response.json().catch(function () { return {}; });
+        if (!response.ok || !Array.isArray(data.wanted)) {
+          throw new Error(data.error || 'HTTP ' + response.status);
+        }
+        state = data;
+        all.dataset.wanted = data.wanted.length;
+      }
+
+      // Une demande à la fois, dans l’ordre des clics ; la page n’est mise à jour qu’après la dernière.
+      function change(track, wanted) {
+        let message = '';
+        waiting++;
+        queue = queue.then(function () { return save(track, wanted); }).catch(function (error) {
+          message = 'Non enregistré : ' + error.message;
+        }).then(function () {
+          waiting--;
+          if (waiting) {
+            return;
+          }
+          boxes.forEach(function (box) { box.checked = state.wanted.includes(Number(box.dataset.downloadTrack)); });
+          show(Number(all.dataset.wanted), message);
+        });
+      }
+
+      all.addEventListener('change', function () { change(null, all.checked); });
+      boxes.forEach(function (box) {
+        box.addEventListener('change', function () { change(Number(box.dataset.downloadTrack), box.checked); });
+      });
+      show(Number(all.dataset.wanted));
+    });
+  }
+
   function initTitleScrollers() {
     let resizeTimer = null;
     const canvas = document.createElement('canvas');
@@ -1769,6 +1829,7 @@
     initConfirmations();
     initPlaylistMenu();
     initShare();
+    initDownloads();
     if (!config) {
       return;
     }

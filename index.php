@@ -12,6 +12,7 @@ $playlist = null;
 $tracks = [];
 $playlists = [];
 $is_owner = false;
+$audio_requests = []; // titres à télécharger par playlist, pour leur propriétaire : voir audio_requests()
 $audio_files = null; // vidéo => id du fichier. null : rien à montrer, les fichiers ne regardent que leur propriétaire.
 
 if ($hash !== '') {
@@ -19,11 +20,32 @@ if ($hash !== '') {
     $is_owner = is_playlist_owner($playlist, $user);
     $tracks = playlist_tracks((int) $playlist['id']);
     $audio_files = $is_owner ? audio_ready_files($user) : null;
+    $audio_requests = $audio_files !== null ? audio_requests($user['id']) : [];
 } elseif ($user) {
     $user_id = (int) $user['id'];
     $playlists = db_query('SELECT s.*, u.display_name AS owner_name, (s.fk_user = ?) AS is_owner, (SELECT COUNT(*) FROM playlist p WHERE p.fk_session = s.id) AS track_count FROM sessions s LEFT JOIN users u ON u.id = s.fk_user WHERE s.fk_user = ? OR s.`public` = 1 ORDER BY is_owner DESC, s.nom ASC', [$user_id, $user_id])->fetchAll();
+    $audio_requests = is_audio_allowed($user) ? audio_requests($user_id) : [];
 } else {
     $playlists = db_query('SELECT s.*, u.display_name AS owner_name, 0 AS is_owner, (SELECT COUNT(*) FROM playlist p WHERE p.fk_session = s.id) AS track_count FROM sessions s LEFT JOIN users u ON u.id = s.fk_user WHERE s.`public` = 1 ORDER BY s.nom ASC')->fetchAll();
+}
+
+/** Case « toute la playlist » ; assets/app.js l’enregistre et tient le compte à jour. */
+function render_download_box($playlist, $requests)
+{
+    $request = $requests[(int) $playlist['id']] ?? null;
+    if (!$request || !$request['missing']) {
+        return; // rien à télécharger
+    }
+    $wanted = count($request['wanted']);
+    ?>
+    <div class="download-box">
+      <label class="checkbox-label">
+        <input type="checkbox" autocomplete="off" data-download="<?= e($playlist['hash']) ?>" data-wanted="<?= $wanted ?>" data-missing="<?= $request['missing'] ?>"<?= $wanted === $request['missing'] ? ' checked' : '' ?>>
+        Télécharger toute la playlist
+      </label>
+      <span class="muted" aria-live="polite">À télécharger : <?= $wanted ?> sur <?= $request['missing'] ?></span>
+    </div>
+    <?php
 }
 
 render_header($playlist ? $playlist['nom'] : ($user ? 'Tes playlists' : 'Playlists publiques'), $user, $settings);
@@ -159,6 +181,7 @@ render_header($playlist ? $playlist['nom'] : ($user ? 'Tes playlists' : 'Playlis
         </div>
       <?php endif; ?>
     </div>
+    <?php render_download_box($playlist, $audio_requests); ?>
     <p id="reorder-status" class="muted" aria-live="polite"></p>
     <?php if ($tracks): ?>
       <ol id="track-list" class="track-list">
@@ -182,6 +205,8 @@ render_header($playlist ? $playlist['nom'] : ($user ? 'Tes playlists' : 'Playlis
               <span class="track-audio">
                 <?php if (isset($audio_files[(string) $track['yt_code']])): ?>
                   <svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Fichier audio présent"><title>Fichier audio présent</title><path d="M6 12V3l7-1.5v9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="4.25" cy="12" r="1.9" fill="currentColor"/><circle cx="11.25" cy="10.5" r="1.9" fill="currentColor"/></svg>
+                <?php elseif (is_video_code($track['yt_code'])): ?>
+                  <label title="À télécharger"><input type="checkbox" autocomplete="off" data-download-track="<?= (int) $track['id'] ?>" aria-label="Télécharger <?= e($track['title']) ?>"<?= in_array((int) $track['id'], $audio_requests[(int) $playlist['id']]['wanted'] ?? [], true) ? ' checked' : '' ?>></label>
                 <?php endif; ?>
               </span>
             <?php endif; ?>
@@ -287,6 +312,7 @@ render_header($playlist ? $playlist['nom'] : ($user ? 'Tes playlists' : 'Playlis
             <span class="visibility <?= (int) $item['public'] === 1 ? 'visibility-public' : 'visibility-private' ?>"><?= (int) $item['public'] === 1 ? 'Publique' : 'Privée' ?></span>
             <h3><a href="index.php?session=<?= e(rawurlencode($item['hash'])) ?>"><?= e($item['nom']) ?></a></h3>
             <p class="muted">Par <?= e($item['owner_name'] ?: 'Compte historique') ?> · <?= (int) $item['track_count'] ?> titre<?= (int) $item['track_count'] > 1 ? 's' : '' ?></p>
+            <?php render_download_box($item, $audio_requests); ?>
             <a class="card-link" href="index.php?session=<?= e(rawurlencode($item['hash'])) ?>">Ouvrir la playlist →</a>
           </article>
         <?php endforeach; ?>

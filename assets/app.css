@@ -1127,6 +1127,33 @@ input[readonly] {
   position: relative;
 }
 
+/* Case « à télécharger » : la zone à toucher déborde de la colonne. */
+.track-audio label {
+  display: block;
+  margin: -0.85rem -0.3rem;
+  padding: 0.85rem 0.3rem;
+  cursor: pointer;
+}
+
+.track-audio input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.download-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.download-box input {
+  accent-color: var(--primary);
+}
+
 /* Gardé dans ce navigateur : un point sous la note. */
 .track-audio.is-kept::after {
   content: "";

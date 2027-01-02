@@ -65,11 +65,12 @@ sequenceDiagram
 stateDiagram-v2
     state "pending (demandé)" as pending
     state "ready (fichier reçu)" as ready
-    [*] --> pending: « Offline », à venir
+    [*] --> pending: coché sur le site
     [*] --> ready: upload
     pending --> ready: upload
     ready --> ready: upload --replace
-    ready --> pending: reset
+    pending --> [*]: décoché
+    ready --> pending: rm, reset
 ```
 
 Le site écrit le fichier sur le disque au fur et à mesure : un envoi de 50 Mo n’occupe que 2 Mo de mémoire dans PHP. Le serveur de développement (`make run`) fait exception : il garde toute la requête en mémoire.
@@ -148,7 +149,7 @@ Le schéma montre `jb devices`. **`jb pair` est plus simple** : il affiche un QR
 | `audio_files.php` | Titres, quota et dossier des fichiers chiffrés |
 | `bin/jb`, `cli/` | L’outil, en Node et sans dépendance |
 | `audio.php` | Envoie un fichier chiffré à son propriétaire |
-| `tr_offline.php` | Enregistre un navigateur et lui remet sa clé |
+| `tr_offline.php` | Enregistre un navigateur et lui remet sa clé ; marque les titres à télécharger |
 | `pair.php`, `assets/pair.js` | Autorise un navigateur avec le lien de `jb pair` |
 | `assets/device.js` | Réglages : autorisation et cache de ce navigateur |
 | `assets/password.js` | Connexion et changement de mot de passe, quand il ouvre les fichiers |
@@ -181,6 +182,7 @@ bin/jb ls                # playlists, avec leur numéro
 bin/jb cd 2              # choisit une playlist, par son numéro ou un morceau de son nom
 bin/jb ls                # ses titres, avec leur numéro
 bin/jb ls --missing      # seulement ceux sans fichier
+bin/jb ls --requested    # seulement ceux à télécharger, cochés sur le site
 bin/jb upload 318 ~/Musique/chanson.mp3
 bin/jb rm 318            # supprime le fichier du site, pour en envoyer un autre
 bin/jb pair              # autorise un navigateur à lire tes fichiers
@@ -188,6 +190,6 @@ bin/jb ls --json         # toutes les commandes acceptent --json
 bin/jb logout
 ```
 
-Sur le site, une note de musique marque les titres qui ont un fichier, dans tes propres playlists seulement.
+Sur le site, une note de musique marque les titres qui ont un fichier, dans tes propres playlists seulement. Les autres ont une case « à télécharger » : voir [Utilisation](utilisation.md#marquer-les-titres-à-télécharger).
 
 **Sauvegarde le secret** dont le chemin s’affiche au premier envoi. Sans lui, tous les titres sont à envoyer de nouveau, après `bin/jb reset`. Pour utiliser un second ordinateur, copie ce fichier au même endroit.

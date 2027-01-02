@@ -253,7 +253,7 @@ Les octets sont en hexadécimal.
 | `logout` | `logout` |
 | `status` | `account` |
 | `list [--all]` | Ancienne commande, remplacée par `ls`, gardée pour les scripts. Titres demandés, ou tous. `tracks`, puis `account` pour la place utilisée |
-| `ls [playlist] [--all] [--missing]` | `tracks` avec `all=1` |
+| `ls [playlist] [--all] [--missing] [--requested]` | `tracks` avec `all=1` |
 | `cd [playlist]` | `tracks` avec `all=1` ; aucun appel pour revenir à la racine |
 | `rm <titre>...` | `tracks` avec `all=1`, puis `delete` pour chaque fichier |
 | `upload <titre> <fichier> [--replace]` | `tracks` avec `all=1`, `account`, puis `upload` |
@@ -265,7 +265,7 @@ Les octets sont en hexadécimal.
 - Le mot de passe est demandé sans être affiché, ou lu sur l’entrée standard avec `--stdin`. Jamais en argument : il resterait dans l’historique.
 - `status` échoue (code 1) si l’ordinateur n’est pas connecté, si le jeton a expiré ou si le site refuse. `secret.state` vaut `ok`, `none` (pas encore créé), `missing` (absent, alors que le compte en utilise un) ou `different` (ce n’est pas celui du compte).
 - `cd` retient la playlist choisie d’une commande à l’autre. `cd`, `cd /` et `cd ..` en sortent. Sans argument, `ls` montre cette playlist, ou la liste des playlists si aucune n’est choisie ; `ls /` montre toujours cette liste.
-- `ls --all` montre les titres de toutes les playlists, même si l’une est choisie. `ls --missing` garde seulement ceux sans fichier, demandés ou non : dans la playlist donnée ou choisie, sinon dans toutes.
+- `ls --all` montre les titres de toutes les playlists, même si l’une est choisie. `ls --missing` garde seulement ceux sans fichier, demandés ou non : dans la playlist donnée ou choisie, sinon dans toutes. `ls --requested` fait de même avec les titres demandés sans fichier (`pending`), cochés sur le site.
 - `<playlist>` et `<titre>` sont un numéro ou un nom, sans tenir compte des majuscules ni des accents. Un nombre est toujours un numéro. Un nom de titre est cherché dans la playlist choisie seulement. Un nom entier l’emporte ; sinon un morceau suffit, s’il ne désigne qu’un élément. Si plusieurs correspondent, l’outil les montre et demande le numéro. `rm` refuse un morceau de nom.
 - `rm` vérifie tous les titres avant la première suppression. Il ne demande pas de confirmation.
 - `list` et `ls` affichent l’adresse YouTube de chaque titre : `https://www.youtube.com/watch?v={yt_code}`, ou `-` si `yt_code` est absent ou mal formé.
@@ -283,8 +283,8 @@ Un *titre* est un élément de la réponse de `tracks`, avec en plus `url` : son
 | `logout` | `{"site", "email"}` |
 | `status` | `{"site", "email", "user_id", "used", "quota", "secret": {"state", "path"}}` |
 | `list` | Liste de titres |
-| `ls`, sur la liste des playlists | Liste de `{"id", "name", "ready", "total"}` : titres prêts et nombre de titres |
-| `ls`, dans une playlist, ou avec `--all` ou `--missing` | Liste de titres |
+| `ls`, sur la liste des playlists | Liste de `{"id", "name", "ready", "requested", "total"}` : titres prêts, titres demandés sans fichier et nombre de titres |
+| `ls`, dans une playlist, ou avec `--all`, `--missing` ou `--requested` | Liste de titres |
 | `cd` | `{"id", "name"}` ; `id` vaut `null` à la racine |
 | `upload` | Le titre, dans son nouvel état |
 | `rm` | Liste des titres dont le fichier est supprimé, dans leur nouvel état |

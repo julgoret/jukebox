@@ -352,15 +352,15 @@ const commands = {
     }
     const tracks = await fetchTracks(login);
     const isRoot = ROOT.includes(reference) || (!reference && !login.playlist);
-    if (isRoot && !options.all && !options.missing) {
+    if (isRoot && !options.all && !options.missing && !options.requested) {
       const playlists = groupByPlaylist(tracks).map(({ id, name, tracks: content }) => (
-        { id, name, ready: content.filter((track) => track.status === 'ready').length, total: content.length }));
+        { id, name, ready: content.filter((track) => track.status === 'ready').length, requested: content.filter((track) => track.status === 'pending').length, total: content.length }));
       const width = idWidth(playlists);
       if (playlists.length) {
-        say('N°'.padStart(width) + '   PRÊTS  PLAYLIST');
+        say('N°'.padStart(width) + '   PRÊTS  DEMANDÉS  PLAYLIST');
       }
-      for (const { id, name, ready, total } of playlists) {
-        say(String(id).padStart(width) + '  ' + (ready + '/' + total).padStart(6) + '  ' + name + '/');
+      for (const { id, name, ready, requested, total } of playlists) {
+        say(String(id).padStart(width) + '  ' + (ready + '/' + total).padStart(6) + '  ' + String(requested || '-').padStart(8) + '  ' + name + '/');
       }
       if (!playlists.length) {
         say('Tes playlists sont vides.');
@@ -379,9 +379,12 @@ const commands = {
     if (options.missing) {
       found = found.filter((track) => track.status !== 'ready');
     }
+    if (options.requested) {
+      found = found.filter((track) => track.status === 'pending');
+    }
     sayTracks(found);
     if (!found.length) {
-      say(options.missing && tracks.length ? 'Tous les titres ont un fichier.' : 'Tes playlists sont vides.');
+      say(options.requested && tracks.length ? 'Aucun titre à télécharger : coche-les sur le site.' : options.missing && tracks.length ? 'Tous les titres ont un fichier.' : 'Tes playlists sont vides.');
     }
     return found;
   },
@@ -510,7 +513,7 @@ const SYNTAX = {
   login: ['<site> <e-mail>', 'Connecte cet ordinateur à ton compte', ['stdin']],
   logout: ['', 'Le déconnecte ; ton secret est conservé', []],
   status: ['', 'Connexion, place utilisée et état du secret', []],
-  ls: ['[playlist]', 'Playlists, ou titres de la playlist choisie', ['all', 'missing']],
+  ls: ['[playlist]', 'Playlists, ou titres de la playlist choisie', ['all', 'missing', 'requested']],
   cd: ['[playlist]', 'Choisit une playlist ; « cd / » en sort', []],
   upload: ['<titre> <fichier>', 'Chiffre un fichier MP3 ou M4A et l’associe à un titre', ['replace']],
   rm: ['<titre>...', 'Supprime du site le fichier d’un titre, pour en envoyer un autre', []],
@@ -524,6 +527,7 @@ const SYNTAX = {
 const OPTIONS = {
   all: 'ls : titres de toutes les playlists',
   missing: 'ls : seulement les titres sans fichier',
+  requested: 'ls : seulement les titres à télécharger, cochés sur le site',
   replace: 'upload : remplace le fichier déjà associé',
   stdin: 'login : lit le mot de passe sur l’entrée standard',
   yes: 'reset : ne demande pas de confirmation',
@@ -557,6 +561,7 @@ ou par un morceau de son nom. Un titre se cherche par son nom dans la playlist c
   jb ls                     les playlists et leur numéro
   jb cd 2                   choisit la playlist n° 2
   jb ls --missing           ses titres sans fichier
+  jb ls --requested         ses titres à télécharger, cochés sur le site
   jb upload 14 chanson.mp3  envoie le fichier du titre n° 14
   jb rm 14                  le supprime du site
 

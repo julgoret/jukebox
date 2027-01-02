@@ -221,6 +221,53 @@ final class AudioTest extends IntegrationTestCase
         self::assertStringNotContainsString('track-audio', $browser->get($page)->body);
     }
 
+    #[TestDox('Marque à télécharger un titre ou toute la playlist, pour son propriétaire seulement')]
+    public function testQueue(): void
+    {
+        $alice = $this->createAllowedUser('alice');
+        $this->createAllowedUser('bob');
+        $playlist = $this->createPlaylist($alice, true, ['Un', 'Deux', 'Trois', 'Sans vidéo']);
+        foreach ([self::CODE, 'crblDrrcunQ', 'aaaaaaaaaaa', null] as $i => $code) {
+            self::execute('UPDATE playlist SET yt_code = ? WHERE id = ?', [$code, $playlist['tracks'][$i]]);
+        }
+        [$one, $two, $three, $empty] = $playlist['tracks'];
+        $foreign = $this->track($alice, 'bbbbbbbbbbb');
+        $page = 'index.php?session=' . $playlist['hash'];
+        $browser = $this->login('alice');
+        $queue = ['action' => 'queue', 'session' => $playlist['hash'], 'wanted' => true];
+        $send = static fn (array $fields): Response => $browser->postJson('tr_offline.php', $fields + $queue);
+
+        foreach ([$this->visitor(), $this->login('bob')] as $other) {
+            self::assertSame(404, $other->postJson('tr_offline.php', $queue)->status);
+            self::assertStringNotContainsString('data-download', $other->get($page)->body);
+            self::assertStringNotContainsString('data-download', $other->get('index.php')->body);
+        }
+        self::assertSame(404, $send(['track' => $foreign])->status);
+        self::assertSame(400, $send(['track' => 'x'])->status);
+        self::assertSame(400, $send(['wanted' => '1'])->status);
+        self::assertSame(419, $browser->request('POST', 'tr_offline.php', json_encode($queue), ['Content-Type: application/json'])->status);
+        self::assertSame([], self::rows('SELECT id FROM audio_files'));
+
+        self::assertSame(['wanted' => [$two], 'missing' => 3], $send(['track' => $two])->json());
+        self::assertSame(['wanted' => [$two], 'missing' => 3], $send(['track' => $two])->json());
+        $body = $browser->get($page)->body;
+        self::assertSame(3, substr_count($body, 'data-download-track='));
+        self::assertMatchesRegularExpression('/data-download-track="' . $two . '"[^>]* checked>/', $body);
+        self::assertDoesNotMatchRegularExpression('/data-download-track="' . $one . '"[^>]* checked>/', $body);
+        self::assertStringNotContainsString('data-download-track="' . $empty . '"', $body);
+        self::assertStringContainsString('data-wanted="1" data-missing="3"', $browser->get('index.php')->body);
+
+        $this->connect('alice');
+        self::assertSame([$two], array_column($this->call(['action' => 'tracks'])->json(), 'id'));
+        self::assertSame(204, $this->upload($one, self::encrypted())->status);
+        self::assertSame(['wanted' => [$two, $three], 'missing' => 2], $send([])->json());
+        self::assertSame(['wanted' => [$two], 'missing' => 2], $send(['track' => $three, 'wanted' => false])->json());
+
+        self::assertSame(['wanted' => [], 'missing' => 2], $send(['wanted' => false])->json());
+        self::assertSame([['yt_code' => self::CODE, 'status' => 'ready']], self::rows('SELECT yt_code, status FROM audio_files'), 'Décocher ne supprime aucun fichier.');
+        self::assertCount(1, self::storedFiles());
+    }
+
     /** Clé publique de la bonne taille : le site ne regarde que sa forme. */
     private static function publicKey(): string
     {
@@ -670,7 +717,7 @@ final class AudioTest extends IntegrationTestCase
         file_put_contents($song, 'ID3 audio');
         $this->succeed(['login', Server::instance()->url, 'alice@example.com', '--stdin'], self::PASSWORD);
 
-        self::assertStringContainsString('0/1  Ma playlist/', $this->succeed(['ls']));
+        self::assertStringContainsString('0/1         -  Ma playlist/', $this->succeed(['ls']));
         $this->refuse(['cd', 'Ma playlist'], 'précise le numéro');
         $this->refuse(['cd', 'Absente'], 'Aucune playlist');
         $this->refuse(['rm', 'Titre ' . self::CODE], 'jb cd');
@@ -721,6 +768,11 @@ final class AudioTest extends IntegrationTestCase
         self::assertSame([$tracks[0], $tracks[2]], array_map('strval', array_column($this->json(['ls', '--missing']), 'id')));
         self::assertCount(3, $this->json(['ls', '/', '--missing']));
         self::assertCount(4, $this->json(['ls', '--all']));
+        self::assertSame([], $this->json(['ls', '--all', '--requested']));
+        self::execute("INSERT INTO audio_files (id, fk_user, yt_code, updated_at) SELECT ?, ?, yt_code, 0 FROM playlist WHERE id = ?", [uuid7(), $alice, $tracks[2]]);
+        self::assertSame([$tracks[2]], array_map('strval', array_column($this->json(['ls', '--requested']), 'id')));
+        self::assertContains([1, 1, 3], array_map(static fn (array $row): array => [$row['ready'], $row['requested'], $row['total']], $this->json(['ls', '/'])));
+        self::assertStringContainsString('DEMANDÉS', $this->succeed(['ls', '/']));
         self::assertStringContainsString('ADRESSE', $this->succeed(['ls']));
 
         foreach ([
@@ -780,7 +832,7 @@ final class AudioTest extends IntegrationTestCase
         $site = Server::instance()->url . '/';
         self::assertSame(['site' => $site, 'email' => 'alice@example.com', 'user_id' => $alice], $this->json(['login', $site, 'alice@example.com', '--stdin'], self::PASSWORD));
         self::assertSame([], $this->json(['list']));
-        self::assertSame([['id' => $playlist, 'name' => 'Ma playlist', 'ready' => 0, 'total' => 1]], $this->json(['ls']));
+        self::assertSame([['id' => $playlist, 'name' => 'Ma playlist', 'ready' => 0, 'requested' => 0, 'total' => 1]], $this->json(['ls']));
         self::assertSame(['id' => $playlist, 'name' => 'Ma playlist'], $this->json(['cd', (string) $playlist]));
         self::assertStringContainsString($url, $this->succeed(['ls']));
         self::assertStringContainsString($url, $this->succeed(['list', '--all']));
