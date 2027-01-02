@@ -12,6 +12,12 @@
 - Pour réorganiser, utilise la poignée `↕` ou les boutons `↑` et `↓`. Une recherche active est effacée avant le déplacement afin de toujours enregistrer la liste complète.
 - Les titres de plus de 40 caractères sont tronqués avec une ellipse ; le titre complet reste disponible dans l’info-bulle, les libellés accessibles et le lecteur. Sur les navigateurs avec JavaScript, un titre qui dépasse réellement son conteneur peut être balayé au survol ou au focus ; la distance est recalculée après redimensionnement et l’animation est désactivée avec `prefers-reduced-motion`.
 
+## Marquer les titres à télécharger
+
+Si l’audio hors connexion est ouvert pour ton compte, chaque titre sans fichier de tes playlists a une case « à télécharger ». « Télécharger toute la playlist », au-dessus des titres et sur l’accueil, les coche ou les décoche tous. Un titre ajouté ensuite à la playlist n’est pas coché.
+
+Le site ne télécharge rien lui-même : il retient ces marques. `jb ls --requested` les liste. Quand un titre reçoit son fichier, la note de musique remplace la case. La marque vaut pour la vidéo : présente dans deux playlists, elle est cochée dans les deux.
+
 ## Thèmes et pilotage au clavier
 
 « Réglages » propose les thèmes automatique (suit l’appareil), clair, sombre, synthwave et trois terminaux ASCII : vert, ambre et glace. Les préférences sont dans la table `user_settings` : elles suivent le compte d’un appareil à l’autre. Un visiteur a le thème automatique.

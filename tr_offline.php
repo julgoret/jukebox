@@ -8,6 +8,8 @@
  * Action « authorize », avec id et wrapped_key : dépose cette clé, que le navigateur tient de « jb pair ».
  * Action « password », avec password et password_key : garde la clé du compte chiffrée avec ce mot de passe.
  * Action « files » : ids de tous les fichiers du compte, pour oublier les autres du cache du navigateur.
+ * Action « queue », avec session, wanted et track facultatif : marque « à télécharger » ce titre, ou toute
+ *   la playlist, ou retire la marque. Renvoie l’état de la playlist : voir audio_requests().
  * Comme audio.php, répond 404 à tous ceux que la fonction ne concerne pas.
  */
 
@@ -34,6 +36,17 @@ $field = function ($name) use ($input) {
 };
 if ($field('action') === 'files') {
     json_response(200, ['files' => array_values(audio_ready_files($user))]);
+}
+if ($field('action') === 'queue') {
+    $track = isset($input['track']) ? positive_int($input['track']) : null;
+    if (!isset($input['wanted']) || !is_bool($input['wanted']) || (isset($input['track']) && $track === null)) {
+        json_response(400, ['error' => 'Requête invalide.']);
+    }
+    $playlist = find_playlist($field('session'));
+    if (!$playlist || !is_playlist_owner($playlist, $user) || !request_audio((int) $user['id'], (int) $playlist['id'], $track, $input['wanted'])) {
+        json_response(404, $not_found);
+    }
+    json_response(200, audio_requests($user['id'])[(int) $playlist['id']] ?? ['wanted' => [], 'missing' => 0]);
 }
 if ($field('action') === 'authorize') {
     if (!is_wrapped_audio_key($field('wrapped_key'))) {

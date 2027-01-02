@@ -144,6 +144,64 @@ function audio_ready_files($user)
         : null;
 }
 
+function is_video_code($code)
+{
+    return is_string($code) && preg_match('/^[A-Za-z0-9_-]{11}$/D', $code) === 1;
+}
+
+/**
+ * Titres à télécharger, playlist => [« wanted » : ids des titres marqués, « missing » : nombre
+ * de titres sans fichier, marqués ou non]. Sans les playlists vides.
+ */
+function audio_requests($user_id)
+{
+    $requests = [];
+    foreach (audio_tracks($user_id, true) as $track) {
+        $request = $requests[$track['playlist_id']] ?? ['wanted' => [], 'missing' => 0];
+        if ($track['status'] !== 'ready' && is_video_code($track['yt_code'])) {
+            $request['missing']++;
+            if ($track['status'] === 'pending') {
+                $request['wanted'][] = $track['id'];
+            }
+        }
+        $requests[$track['playlist_id']] = $request;
+    }
+    return $requests;
+}
+
+/**
+ * Marque « à télécharger » un titre de la playlist, ou tous si $track_id est null ; ou retire
+ * cette marque. Un titre qui a déjà son fichier ne change pas. false : titre introuvable.
+ */
+function request_audio($user_id, $playlist_id, $track_id, $wanted)
+{
+    $codes = db_query(
+        'SELECT yt_code FROM playlist WHERE fk_session = ?' . ($track_id === null ? '' : ' AND id = ?'),
+        $track_id === null ? [$playlist_id] : [$playlist_id, $track_id]
+    )->fetchAll(PDO::FETCH_COLUMN);
+    if ($track_id !== null && !$codes) {
+        return false;
+    }
+    db()->beginTransaction();
+    try {
+        // Même verrou que publish_audio_file() : un envoi simultané passe avant ou après.
+        db_query('UPDATE users SET offline_audio = offline_audio WHERE id = ?', [$user_id]);
+        $known = array_flip(db_query('SELECT yt_code FROM audio_files WHERE fk_user = ?', [$user_id])->fetchAll(PDO::FETCH_COLUMN));
+        foreach (array_unique(array_filter($codes, 'is_video_code')) as $code) {
+            if (!$wanted) {
+                db_query("DELETE FROM audio_files WHERE fk_user = ? AND yt_code = ? AND status = 'pending'", [$user_id, $code]);
+            } elseif (!isset($known[$code])) {
+                db_query("INSERT INTO audio_files (id, fk_user, yt_code, status, size, updated_at) VALUES (?, ?, ?, 'pending', 0, ?)", [uuid7(), $user_id, $code, time()]);
+            }
+        }
+        db()->commit();
+    } catch (Throwable $exception) {
+        db()->rollBack();
+        throw $exception;
+    }
+    return true;
+}
+
 /**
  * Associe un fichier reçu en entier à une vidéo des playlists du compte. Renvoie
  * [code HTTP, message].
