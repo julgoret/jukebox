@@ -1,6 +1,6 @@
 # Déploiement par SFTP
 
-`bin/deploy.sh` envoie le dernier commit sur le serveur. Il suffit d’un accès SFTP : rien à installer côté serveur. Sur ta machine, il faut Git et `sftp` (OpenSSH), plus PHP pour `--json`.
+`bin/deploy.sh` envoie le dernier commit sur le serveur. Il suffit d’un accès SFTP : rien à installer côté serveur. Sur ta machine, il faut Git et `sftp` (OpenSSH), plus PHP pour `--json` et [dotenvx](https://dotenvx.com) si tu utilises `.env`.
 
 Pour un premier déploiement, lis d’abord [Installation en production](installation.md).
 
@@ -10,6 +10,7 @@ Pour un premier déploiement, lis d’abord [Installation en production](install
 bin/deploy.sh --list                                      # fichiers à déployer, sans connexion
 bin/deploy.sh --dry moi@exemple.com /var/www/jukebox      # vérifie l’accès, sans rien écrire
 bin/deploy.sh moi@exemple.com /var/www/jukebox            # déploie
+bin/deploy.sh                                             # déploie vers le serveur décrit dans .env
 ```
 
 - **Serveur** : `user@hote`, un alias de `~/.ssh/config`, ou `sftp://user@hote:2222` pour un autre port.
@@ -20,7 +21,9 @@ bin/deploy.sh moi@exemple.com /var/www/jukebox            # déploie
 
 ## Configurer l’accès
 
-Utilise de préférence une clé SSH : il n’y a alors aucun mot de passe à saisir ni à stocker. Décris le serveur dans `~/.ssh/config` :
+### Par clé SSH
+
+Si l’hébergeur l’accepte, préfère une clé SSH : il n’y a alors aucun mot de passe à saisir ni à stocker. Décris le serveur dans `~/.ssh/config` :
 
 ```
 Host jukebox
@@ -30,7 +33,33 @@ Host jukebox
     IdentityFile ~/.ssh/id_ed25519
 ```
 
-Puis : `bin/deploy.sh jukebox /var/www/jukebox`. Sans clé, `sftp` demande le mot de passe.
+Puis : `bin/deploy.sh jukebox /var/www/jukebox`. Sans clé ni `.env`, `sftp` demande le mot de passe.
+
+### Par mot de passe (OVH mutualisé)
+
+Le serveur et le mot de passe se rangent dans `.env`, à la racine du projet, chiffré par dotenvx. Écris-y :
+
+```bash
+DEPLOY_SERVER='identifiant@ftp.clusterXXX.hosting.ovh.net'
+DEPLOY_DIR='www'
+DEPLOY_PASSWORD='mot de passe'
+```
+
+Puis chiffre le fichier, et contrôle l’accès :
+
+```bash
+dotenvx encrypt
+bin/deploy.sh --dry
+```
+
+- **Garde les guillemets simples**, et passe par `dotenvx encrypt` plutôt que `dotenvx set` : sinon, un `$` dans le mot de passe est pris pour une variable.
+- **OVH** : l’hôte et l’identifiant sont dans l’espace client, onglet « FTP - SSH ». SFTP doit y être activé. `DEPLOY_DIR` est relatif au dossier de connexion.
+- **Clé de déchiffrement** : elle est dans `.env.keys`. Sans elle, `.env` est illisible. Git ignore les deux fichiers, et aucun n’est déployé.
+- **Autre serveur** : le mot de passe n’est envoyé qu’à `DEPLOY_SERVER`, même si tu donnes un autre serveur en argument.
+- **Première connexion** : `ssh` demande de confirmer l’empreinte du serveur.
+- **Sans `.env`**, les mêmes variables sont lues dans l’environnement.
+
+Il faut OpenSSH 8.4 ou plus récent.
 
 ## Déployer une mise à jour
 

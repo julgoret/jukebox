@@ -7,6 +7,8 @@ plugins="$(asdf plugin list 2>/dev/null || true)"
 for plugin in php nodejs; do
   grep -qx "$plugin" <<< "$plugins" || asdf plugin add "$plugin"
 done
+# Déchiffre .env pour bin/deploy.sh.
+grep -qx dotenvx <<< "$plugins" || asdf plugin add dotenvx https://github.com/jgburet/asdf-dotenvx.git
 
 # PHP est compilé : on écarte les extensions inutiles au projet, et donc leurs
 # bibliothèques système. Surcharge PHP_CONFIGURE_OPTIONS pour en ajouter.
@@ -35,6 +37,6 @@ else
   sed "s/'DB_DRIVER' => 'mysql', .*/'DB_DRIVER' => 'sqlite', \/\/ ou 'mysql'/" config.example.php > config.php
   echo "config.php créé. Renseigne YOUTUBE_API_KEY."
   if [ -e .env ]; then
-    echo "Attention : .env n'est plus lu. Recopie ses valeurs dans config.php, puis supprime-le."
+    echo "Attention : l'application ne lit pas .env, qui ne sert qu'à bin/deploy.sh. Mets ses réglages dans config.php."
   fi
 fi

@@ -1,8 +1,8 @@
 # Configuration de worktrunk (wt) : https://worktrunk.dev
 
-# À la création d'un worktree, copie depuis le worktree principal la configuration
-# et la base SQLite locales, ignorées par git. Un fichier déjà présent est conservé.
+# À la création d'un worktree, copie depuis le worktree principal la configuration,
+# les accès de déploiement (.env et sa clé) et la base SQLite locales, ignorées par git. Un fichier déjà présent est conservé.
 # Le filtre est dans la commande, et non dans [step.copy-ignored] : cette section serait
 # lue dans le nouveau worktree, dont la branche de départ n'a pas forcément ce fichier.
 [pre-start]
-copy = '''wt step copy-ignored --config-set 'step.copy-ignored.include=["/config.php", "/database/*.sqlite"]' '''
+copy = '''wt step copy-ignored --config-set 'step.copy-ignored.include=["/config.php", "/.env", "/.env.keys", "/database/*.sqlite"]' '''

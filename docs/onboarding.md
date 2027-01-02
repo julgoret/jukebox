@@ -6,7 +6,7 @@ Ce guide t'emmène d'une machine vide à l'application qui tourne en local, test
 
 | Outil | À quoi il sert |
 | --- | --- |
-| [asdf](https://asdf-vm.com/guide/getting-started.html) (0.16 ou plus) | Installe PHP et Node aux versions fixées dans `.tool-versions` |
+| [asdf](https://asdf-vm.com/guide/getting-started.html) (0.16 ou plus) | Installe PHP, Node et dotenvx aux versions fixées dans `.tool-versions` |
 | `make` et un compilateur C | asdf compile PHP à partir des sources |
 | [Docker](https://docs.docker.com/engine/install/) (facultatif) | Uniquement pour travailler avec MariaDB |
 

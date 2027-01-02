@@ -4,11 +4,14 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage : bin/deploy.sh [--dry [--json]] <serveur> <répertoire>
+Usage : bin/deploy.sh [--dry [--json]] [<serveur> <répertoire>]
         bin/deploy.sh --list [--json]
 
   serveur      user@hote, un alias de ~/.ssh/config, ou sftp://user@hote:port
   répertoire   racine du site sur le serveur ; elle doit déjà exister
+
+  Sans serveur ni répertoire, DEPLOY_SERVER et DEPLOY_DIR sont lus dans .env (dotenvx).
+  DEPLOY_PASSWORD, s'il est défini, sert de mot de passe pour DEPLOY_SERVER uniquement.
 
   --list       liste les fichiers à déployer, sans connexion
   --dry        vérifie la connexion et le répertoire, puis liste les fichiers, sans rien écrire
@@ -42,10 +45,39 @@ for arg in "$@"; do
       case $count in 1) server="$arg" ;; 2) directory="$arg" ;; esac ;;
   esac
 done
+
+cd "$(dirname "$0")/.."
+
+# Affiche la valeur de $1 : .env déchiffré par dotenvx, sinon l'environnement.
+setting() {
+  if [ -f .env ] && grep -qE "^(export )?$1=" .env; then
+    # En cas d'échec, dotenvx affiche la valeur chiffrée : elle ne doit pas servir.
+    # « cat » lui cache le terminal, où il dessinerait une animation.
+    dotenvx get "$1" -f .env 2> >(cat >&2) || { echo "Lecture de $1 dans .env impossible : il faut dotenvx et .env.keys." >&2; return 1; }
+  else
+    printf '%s' "${!1:-}"
+  fi
+}
+
+password=
+if [ "$mode" != list ]; then
+  env_server="$(setting DEPLOY_SERVER)"
+  if [ $count -eq 0 ] && [ -n "$env_server" ]; then
+    server="$env_server"
+    directory="$(setting DEPLOY_DIR)"
+    [ -n "$directory" ] || fail_usage "DEPLOY_DIR manque dans .env."
+    count=2
+  fi
+  # Jamais envoyé à un autre serveur que celui auquel il appartient.
+  if [ -n "$server" ] && [ "$server" = "$env_server" ]; then
+    password="$(setting DEPLOY_PASSWORD)"
+  fi
+fi
+
 if [ "$mode" = list ]; then
   [ $count -eq 0 ] || fail_usage "--list ne prend ni serveur ni répertoire."
 elif [ $count -ne 2 ] || [ -z "$server" ] || [ -z "$directory" ]; then
-  fail_usage "Il faut un serveur et un répertoire."
+  fail_usage "Il faut un serveur et un répertoire, en arguments ou dans .env."
 fi
 if [ $json -eq 1 ] && [ "$mode" = deploy ]; then
   fail_usage "--json s'utilise avec --list ou --dry."
@@ -56,7 +88,6 @@ if [[ "$directory" == *[\"\\]* || "$directory" == *$'\n'* ]]; then
   exit 2
 fi
 
-cd "$(dirname "$0")/.."
 commit="$(git rev-parse --short HEAD)"
 if [ -n "$(git status --porcelain)" ]; then
   echo "Attention : les modifications non commitées ne seront pas déployées." >&2
@@ -84,12 +115,33 @@ git archive HEAD -- . \
   find . -type f ! -path './database/*' ! -path ./.htaccess | sed 's|^\./||' | sort
 }) > "$work/files"
 
+# ssh ne lit pas de mot de passe sur son entrée : il le demande à ce programme (OpenSSH 8.4+).
+# Les autres questions, comme l'empreinte d'un nouveau serveur, restent posées au terminal.
+auth=()
+if [ -n "$password" ]; then
+  cat > "$work/askpass" <<'ASKPASS'
+#!/bin/sh
+case "$1" in
+  *fingerprint*) ;;
+  *[Pp]assword*) printf '%s\n' "$DEPLOY_ASKPASS_VALUE"; exit 0 ;;
+esac
+{ printf '%s' "$1" > /dev/tty && read -r answer < /dev/tty; } 2> /dev/null || exit 1
+printf '%s\n' "$answer"
+ASKPASS
+  chmod 700 "$work/askpass"
+  # Une seule tentative, sans clé : trop d'échecs peuvent faire bloquer l'adresse.
+  auth=(-o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive -o NumberOfPasswordPrompts=1)
+fi
+
 # Lance les commandes sftp du fichier $1.
 # Les dossiers déjà présents font échouer mkdir : ces messages sont masqués.
 # -b interdit la saisie d'un mot de passe ; BatchMode=no, placé avant, la rétablit.
-run_sftp() {
-  sftp -q -o BatchMode=no -b "$1" -- "$server" > "$work/log" 2> >(grep --line-buffered -v '^remote mkdir ' >&2)
-}
+run_sftp() (
+  if [ -n "$password" ]; then
+    export SSH_ASKPASS="$work/askpass" SSH_ASKPASS_REQUIRE=force DEPLOY_ASKPASS_VALUE="$password"
+  fi
+  sftp -o LogLevel=ERROR -o BatchMode=no ${auth[@]+"${auth[@]}"} -b "$1" -- "$server" > "$work/log" 2> >(grep --line-buffered -v '^remote mkdir ' >&2)
+)
 
 print_files() {
   if [ $json -eq 0 ]; then
