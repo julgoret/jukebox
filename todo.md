@@ -28,3 +28,14 @@
 - [x] interface web "admin" pour créer comptes utilisateurs
 - [x] seed database de l'admin
 - [ ] admin tool dump database
+
+# storage
+s3 coté downloader, URL de storage stoqué dans le backend. 
+
+# gui
+
+- une gui pour marquer quel playlist on download / quel morceaux dans une playlist. ( on veut peut être pas toute la playlist. )
+    - jq doit représenter ce flag
+    - le downloader doit download les trucs flagés poru download. 
+
+une GUI (desktop) pour jb cli et le downloader. (rust, go ?, python tk  )
